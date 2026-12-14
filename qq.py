@@ -20,10 +20,24 @@ from dateutil.parser import parse
 VERSION = "1.2.2"
 DEFAULT_OPTION = "1"
 
-# LLM Server configuration
-SERVER_URL = "http://192.168.1.88:5000"
-TARGET_TPS = 50
+# LLM Server configuration - Choose one:
+# Option 1: Local LLM Server
+# LLM_MODEL = "local-model"
+# SERVER_URL = "http://192.168.1.88:5000"
+# SERVER_AUTH_KEY = None
+
+# Option 2: Hermes Agent (OpenAI-compatible API)
+# LLM_MODEL = "hermes-agent"
+# SERVER_URL = "http://192.168.1.89:8642"
+# SERVER_AUTH_KEY = "2E4SqUa7nsUwSPWODlo0ndn9LNNhcdnawNDH0agEAZo7d2jybdE7yzf7AgVbQR3s"
+
+# Option 2: Hermes Agent (OpenAI-compatible API)
 LLM_MODEL = "local-model"
+SERVER_URL = "http://192.168.1.88:5000"
+SERVER_AUTH_KEY = None
+
+# Common settings
+TARGET_TPS = 50
 DEFAULT_CONTEXT_TOKENS = 8192
 MAX_INPUT_CONTEXT_RATIO = 0.4
 EXIT_PAUSE_SECONDS = 2
@@ -143,10 +157,14 @@ Clipboard text:
 
 
 def post_json(endpoint: str, payload: dict[str, object], timeout: int = 120) -> dict[str, object]:
+    headers = {"Content-Type": "application/json"}
+    if SERVER_AUTH_KEY:
+        headers["Authorization"] = f"Bearer {SERVER_AUTH_KEY}"
+    
     request = urllib.request.Request(
         f"{SERVER_URL.rstrip('/')}{endpoint}",
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -154,9 +172,13 @@ def post_json(endpoint: str, payload: dict[str, object], timeout: int = 120) -> 
 
 
 def get_json(endpoint: str, timeout: int = 10) -> dict[str, object] | list[object]:
+    headers = {"Accept": "application/json"}
+    if SERVER_AUTH_KEY:
+        headers["Authorization"] = f"Bearer {SERVER_AUTH_KEY}"
+    
     request = urllib.request.Request(
         f"{SERVER_URL.rstrip('/')}{endpoint}",
-        headers={"Accept": "application/json"},
+        headers=headers,
         method="GET",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -367,6 +389,11 @@ def llm_auto_grammar(words: str) -> None:
         pause_before_exit()
         return
 
+    # Display which model is being used
+    model_display = "Hermes Agent" if LLM_MODEL == "hermes-agent" else "Local Model"
+    print(f"Using: {model_display} ({LLM_MODEL})")
+    print(f"Server: {SERVER_URL}")
+    
     prompt = build_auto_grammar_prompt(text_in_clipboard, words)
     clipboard_tokens = estimate_token_count(text_in_clipboard)
     try:
